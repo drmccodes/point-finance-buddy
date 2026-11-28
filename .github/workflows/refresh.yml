@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '37 9 20 * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['*.py', '.github/workflows/refresh.yml', 'rules/**']
 permissions:
   contents: write
   issues: write
@@ -22,12 +25,14 @@ jobs:
       - name: Verify calculations
         run: python3 -m unittest discover
       - name: Discover official releases and validate data
+        if: github.event_name != 'push'
         id: refresh
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_BROWSER_TOKEN: ${{ secrets.CLOUDFLARE_BROWSER_TOKEN }}
         run: python3 monthly.py
       - name: Publish verified bundle and monthly receipt
+        if: github.event_name != 'push'
         run: |
           git config user.name github-actions
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -47,12 +52,23 @@ jobs:
             echo "Review already open: #$existing"
             exit 0
           fi
-          git switch -c "$branch"
-          mkdir -p proposals
-          mv pending-sfe.json "proposals/sfe-$year-$digest.json"
-          git add proposals
-          git commit -m "Propose SFE $year evidence for review"
-          git push origin "$branch"
+          proposal="proposals/sfe-$year-$digest.json"
+          if [ -f "$proposal" ]; then
+            echo "Evidence is already on main; reviewed rules are still missing or outdated."
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            git switch -c "$branch" FETCH_HEAD
+            cmp pending-sfe.json "$proposal"
+          else
+            git switch -c "$branch"
+            mkdir -p proposals
+            mv pending-sfe.json "$proposal"
+            git add proposals
+            git commit -m "Propose SFE $year evidence for review"
+            git push origin "$branch"
+          fi
           gh pr create --base main --head "$branch" --title "Review SFE $year financial rules" \
             --body "@drmccodes: Review the official evidence in this PR, implement or update rules/$year.json with verified indicator mappings and document hashes, and merge only after checking it. No new bundle is published until reviewed rules match official sources. Run the refresh workflow after approval." \
             --assignee drmccodes
@@ -61,7 +77,7 @@ jobs:
         run: |
           title='QOF monthly refresh failed'
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          body="@drmccodes The scheduled QOF refresh failed. Review the run: $url. The last validated bundle remains available."
+          body="@drmccodes The QOF workflow failed. Review the run: $url. The last validated bundle remains available."
           issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
           if [ -n "$issue" ]; then
             gh issue comment "$issue" --body "$body"
@@ -69,7 +85,7 @@ jobs:
             gh issue create --title "$title" --body "$body" --assignee drmccodes
           fi
       - name: Close resolved refresh failure
-        if: success() && steps.refresh.outputs.status != 'review_required'
+        if: success() && (steps.refresh.outputs.status == 'updated' || steps.refresh.outputs.status == 'unchanged')
         run: |
           issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
           if [ -n "$issue" ]; then
