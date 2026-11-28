@@ -1,9 +1,11 @@
 {
+  "approval": "unchanged",
   "bundle": "2026-03aff225362cb2c0599d2f00eaf3e1db12aafce1899a23890af3f0803ac3d03e.json",
-  "checked_at": "2026-11-28T14:59:19.630716+00:00",
+  "checked_at": "2026-11-28T15:55:12.189743+00:00",
   "population_date": "2026-11-01",
   "practice_count": 6122,
   "prevalence_source": "https://digital.nhs.uk/data-and-information/publications/statistical/quality-and-outcomes-framework-achievement-prevalence-and-exceptions-data/2025-26",
-  "run_id": "46157442612",
-  "status": "unchanged"
+  "run_id": "46162359629",
+  "status": "unchanged",
+  "year": 2026
 }
