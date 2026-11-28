@@ -18,21 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Verify calculations
         run: python3 -m unittest discover
       - name: Discover official releases and validate data
-        if: github.event_name != 'push'
         id: refresh
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_BROWSER_TOKEN: ${{ secrets.CLOUDFLARE_BROWSER_TOKEN }}
         run: python3 monthly.py
       - name: Publish verified bundle and monthly receipt
-        if: github.event_name != 'push'
         run: |
           git config user.name github-actions
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -43,6 +40,8 @@ jobs:
           fi
       - name: Open SFE review change
         if: steps.refresh.outputs.status == 'review_required'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           year=$(python3 -c 'import json; print(int(json.load(open("pending-sfe.json"))["year"]))')
           digest=$(sha256sum pending-sfe.json | cut -c1-16)
@@ -70,10 +69,12 @@ jobs:
             git push origin "$branch"
           fi
           gh pr create --base main --head "$branch" --title "Review SFE $year financial rules" \
-            --body "@drmccodes: Review the official evidence in this PR, implement or update rules/$year.json with verified indicator mappings and document hashes, and merge only after checking it. No new bundle is published until reviewed rules match official sources. Run the refresh workflow after approval." \
+            --body "@drmccodes: Review the official evidence in this PR, implement or update rules/$year.json with verified indicator mappings and document hashes, and merge only after checking it. No new bundle is published until reviewed rules match official sources. Merging a reviewed rules change automatically runs the refresh." \
             --assignee drmccodes
       - name: Report refresh failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           title='QOF monthly refresh failed'
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -86,6 +87,8 @@ jobs:
           fi
       - name: Close resolved refresh failure
         if: success() && (steps.refresh.outputs.status == 'updated' || steps.refresh.outputs.status == 'unchanged')
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
           if [ -n "$issue" ]; then
