@@ -144,10 +144,30 @@ def prevalence_releases(today):
     return releases
 
 
+def validate_schedule(rules):
+    identifiers = set()
+    for indicator in rules["indicators"]:
+        code = indicator["code"]
+        points = indicator["points"]
+        lower, upper = indicator["threshold"]
+        mechanism = indicator["mechanism"]
+        if (not re.fullmatch(r"[A-Z]{2,5}[0-9]{3}", code) or code in identifiers
+                or type(points) is not int or points <= 0 or not 0 <= lower < upper <= 100):
+            raise ValueError(f"Invalid schedule entry: {code}")
+        if mechanism not in {"population", "cervical", "disease"}:
+            raise ValueError(f"Unknown payment mechanism: {code}")
+        if (mechanism == "disease") != bool(indicator.get("register")):
+            raise ValueError(f"Register mapping disagrees with payment mechanism: {code}")
+        identifiers.add(code)
+    if sum(row["points"] for row in rules["indicators"]) != rules["total_points"]:
+        raise ValueError("Point total differs from the reviewed schedule")
+
+
 def refresh(today, output, previous=None):
     year = today.year - (today.month < 4)
     rule_path = Path(__file__).parent / "rules" / f"{year}.json"
     reviewed = json.loads(rule_path.read_text())
+    validate_schedule(reviewed)
     if discover(year)["documents"] != reviewed["documents"]:
         raise ValueError("SFE documents changed. Review the affected rules before publishing.")
     reference = date.fromisoformat(reviewed["reference_date"])
@@ -182,8 +202,6 @@ def refresh(today, output, previous=None):
         if previous and previous.get("inputs") == inputs:
             return None
         share, populations = population_tables(total_data, female_data, snapshot.isoformat())
-        if sum(row["points"] for row in reviewed["indicators"]) != reviewed["total_points"]:
-            raise ValueError("Point total differs from the reviewed schedule")
         january_sizes = [population_totals(data, snapshot) for snapshot, data in january_archives]
         model = run(rule_path, archives, january_sizes)
         for fold in model["folds"]:

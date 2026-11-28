@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "year": 2026,
-  "bundle": "2026-5a27953d8e1306e987182364b0a0649ad347acac53fee2367f6fd19f615446ae.json",
+  "bundle": "2026-03aff225362cb2c0599d2f00eaf3e1db12aafce1899a23890af3f0803ac3d03e.json",
   "inputs": {
     "schema": 1,
     "methodology": 2,
     "fy": 2026,
-    "rules_sha256": "baee41fdd5b8e5d17fadd28d156f26860a3285600bb2d7947dc14a263683e87f",
+    "rules_sha256": "dff5fab3cd31f7cf0724fb967c5573154738dbb7653ffec1ec0c7b8293bf4ecd",
     "sources": {
       "https://files.digital.nhs.uk/DA/975A29/QOF2324.zip": "960c08dd9ce46ec8f78e4f3a4e45ec3b350770f6ef101aab36e564af892b4951",
       "https://files.digital.nhs.uk/6D/F296C9/gp-reg-pat-prac-all.zip": "7d664b29d7f84067a824bfe6a1038c5e31e2cb1795739622786d34b9d2880445",

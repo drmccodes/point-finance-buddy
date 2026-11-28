@@ -2,7 +2,7 @@
 
 England GMS QOF full-achievement estimates. The 2026/27 schedule uses £227.95 per point, with CPI and the applicable register or cervical target-population factor. The full-year gross value precedes deduction of aspiration payments. It assumes every point in the schedule is earned.
 
-The current schedule reconciles Annex D to 582 points and fingerprints the principal SFE plus amendments 1 to 4. Amendment 4 adds the childhood immunisation improvement thresholds without increasing the maximum points. The public NHS list-size snapshot is a proxy when the January contractual snapshot is pending. The cervical factor uses the published female population aged 25 to 64. The rules record the January 2026 CQRS average of 10,295 as the 2026/27 denominator. The base SFE describes that number alongside an inconsistent year label.
+The current schedule reconciles Annex D to 582 points and fingerprints the principal SFE plus amendments 1 to 4. Amendment 4 adds the childhood immunisation improvement thresholds without increasing the maximum points. The November NHS England guidance uses AST014 and AST015 where Annex D lists AST012 and AST007. The schedule retains both references and counts their points once. The public NHS list-size snapshot is a proxy when the January contractual snapshot is pending. The cervical factor uses the published female population aged 25 to 64. The rules record the January 2026 CQRS average of 10,295 as the 2026/27 denominator. The base SFE describes that number alongside an inconsistent year label.
 
 ## Prevalence and validation
 

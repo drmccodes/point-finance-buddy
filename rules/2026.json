@@ -247,24 +247,26 @@
       "register": "DM"
     },
     {
-      "code": "AST012",
+      "code": "AST014",
       "points": 15,
       "threshold": [
         45,
         80
       ],
       "mechanism": "disease",
-      "register": "AST"
+      "register": "AST",
+      "sfe_code": "AST012"
     },
     {
-      "code": "AST007",
+      "code": "AST015",
       "points": 20,
       "threshold": [
         45,
         70
       ],
       "mechanism": "disease",
-      "register": "AST"
+      "register": "AST",
+      "sfe_code": "AST007"
     },
     {
       "code": "COPD010",
@@ -472,5 +474,6 @@
     }
   ],
   "total_points": 582,
-  "reference_population": 10295
+  "reference_population": 10295,
+  "guidance": "https://www.england.nhs.uk/wp-content/uploads/2026/03/prn02356-quality-and-outcomes-framework-guidance-for-2026-27-nov-update.pdf"
 }
