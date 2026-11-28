@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "year": 2026,
+  "bundle": "2026-03aff225362cb2c0599d2f00eaf3e1db12aafce1899a23890af3f0803ac3d03e.json",
+  "inputs": {
+    "schema": 1,
+    "methodology": 2,
+    "fy": 2026,
+    "rules_sha256": "dff5fab3cd31f7cf0724fb967c5573154738dbb7653ffec1ec0c7b8293bf4ecd",
+    "sources": {
+      "https://files.digital.nhs.uk/DA/975A29/QOF2324.zip": "960c08dd9ce46ec8f78e4f3a4e45ec3b350770f6ef101aab36e564af892b4951",
+      "https://files.digital.nhs.uk/6D/F296C9/gp-reg-pat-prac-all.zip": "7d664b29d7f84067a824bfe6a1038c5e31e2cb1795739622786d34b9d2880445",
+      "https://files.digital.nhs.uk/95/4708D7/QOF2425.zip": "334910d5a22467467c886ff204e82a0dcaef41354193084ef900358574eaec39",
+      "https://files.digital.nhs.uk/DD/BA8969/gp-reg-pat-prac-all.zip": "2929806a375d80370aeb4ecbd596f7df1d10573c7633473db300e61bb40dacae",
+      "https://files.digital.nhs.uk/05/37C52B/QOF_2526_v2.zip": "669deb1ce560386d48e1d1407899eb24bde73445a7a27640060e45e44c08107f",
+      "https://files.digital.nhs.uk/10/0EC6AE/gp-reg-pat-prac-all.zip": "ce532a45fda32f395eef456c19c8f690fefafd10e4356cb69f77c88c2b5823c7",
+      "https://files.digital.nhs.uk/13/B571B0/gp-reg-pat-prac-all.zip": "651745acd576b4dba84d2140071819c642f8168f4ef4f97dfef1cfccfb49ba95",
+      "https://files.digital.nhs.uk/8D/64D0E0/gp-reg-pat-prac-sing-age-female.zip": "d6052769ed2b8b98de8abf1da222dede187044d7126479b36a75023387d92280"
+    }
+  }
+}
