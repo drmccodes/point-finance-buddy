@@ -1,0 +1,476 @@
+{
+  "year": 2026,
+  "publication": "https://www.gov.uk/government/publications/general-medical-services-statement-of-financial-entitlements-directions",
+  "documents": [
+    {
+      "number": 0,
+      "title": "General Medical Services Statement of Financial Entitlements Directions 2026",
+      "url": "https://assets.publishing.service.gov.uk/media/69cbe5032d120d9d5ec0f352/general-medical-services-statement-of-financial-entitlements-directions-2026.pdf",
+      "sha256": "46463fc7952c63da3b7c7f33baa6d30dedca636e4ac581e9b174458af5a7613b"
+    },
+    {
+      "number": 1,
+      "title": "General Medical Services Statement of Financial Entitlements (Amendment) Directions 2026",
+      "url": "https://assets.publishing.service.gov.uk/media/69f35d355c1bc131b7d1eba8/general-medical-services-statement-of-financial-entitlements-amendment-directions-2026.pdf",
+      "sha256": "546bcc06b1aba7930fbee86f2e384e2756d9ee6681e5a5fdfc539d01aee02856"
+    },
+    {
+      "number": 2,
+      "title": "General Medical Services Statement of Financial Entitlements (Amendment) (No. 2) Directions 2026",
+      "url": "https://assets.publishing.service.gov.uk/media/6a3b8edd33bc5beefd3c4818/general-medical-services-statement-of-financial-entitlements-amendment-no2-directions-2026.pdf",
+      "sha256": "1502c113f28e65b14ac1477898d9a60e065aa868fe26318e0f7f6623513d563a"
+    },
+    {
+      "number": 3,
+      "title": "General Medical Services Statement of Financial Entitlements (Amendment) (No. 3) Directions 2026",
+      "url": "https://assets.publishing.service.gov.uk/media/6a903a07df4246cf45e465fd/general-medical-services-statement-of-financial-entitlements-amendment-no3-directions-2026.pdf",
+      "sha256": "2557336c307e51b559b98fc11288a2474fc40aad407be6951de70a99b462a1d0"
+    },
+    {
+      "number": 4,
+      "title": "General Medical Services Statement of Financial Entitlements (Amendment) (No. 4) Directions 2026",
+      "url": "https://assets.publishing.service.gov.uk/media/6abd06d7943e890cb55e5d21/general-medical-services-statement-of-financial-entitlements-amendment-no4-directions-2026.pdf",
+      "sha256": "8385746a6dd108c1a837ad28d9940cc8034932f3336e8f31e6aad954d24444be"
+    }
+  ],
+  "point_value": "227.95",
+  "reference_date": "2027-01-01",
+  "indicators": [
+    {
+      "code": "AF006",
+      "points": 12,
+      "threshold": [
+        40,
+        95
+      ],
+      "mechanism": "disease",
+      "register": "AF"
+    },
+    {
+      "code": "AF008",
+      "points": 12,
+      "threshold": [
+        70,
+        95
+      ],
+      "mechanism": "disease",
+      "register": "AF"
+    },
+    {
+      "code": "CHD005",
+      "points": 7,
+      "threshold": [
+        56,
+        96
+      ],
+      "mechanism": "disease",
+      "register": "CHD"
+    },
+    {
+      "code": "CD001",
+      "points": 41,
+      "threshold": [
+        40,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "CD"
+    },
+    {
+      "code": "CD002",
+      "points": 20,
+      "threshold": [
+        46,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "CD"
+    },
+    {
+      "code": "CHOL003",
+      "points": 20,
+      "threshold": [
+        70,
+        95
+      ],
+      "mechanism": "disease",
+      "register": "CHOL003"
+    },
+    {
+      "code": "CHOL004",
+      "points": 44,
+      "threshold": [
+        20,
+        50
+      ],
+      "mechanism": "disease",
+      "register": "CHOL004"
+    },
+    {
+      "code": "HF008",
+      "points": 6,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "HF"
+    },
+    {
+      "code": "HF007",
+      "points": 7,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "HF"
+    },
+    {
+      "code": "HF009",
+      "points": 12,
+      "threshold": [
+        20,
+        50
+      ],
+      "mechanism": "disease",
+      "register": "HFrEF"
+    },
+    {
+      "code": "HYP010",
+      "points": 38,
+      "threshold": [
+        40,
+        85
+      ],
+      "mechanism": "disease",
+      "register": "HYP"
+    },
+    {
+      "code": "HYP011",
+      "points": 14,
+      "threshold": [
+        40,
+        85
+      ],
+      "mechanism": "disease",
+      "register": "HYP"
+    },
+    {
+      "code": "STIA007",
+      "points": 4,
+      "threshold": [
+        57,
+        97
+      ],
+      "mechanism": "disease",
+      "register": "STIA"
+    },
+    {
+      "code": "DM006",
+      "points": 3,
+      "threshold": [
+        57,
+        97
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM014",
+      "points": 11,
+      "threshold": [
+        40,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM036",
+      "points": 27,
+      "threshold": [
+        38,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM020",
+      "points": 17,
+      "threshold": [
+        35,
+        75
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM021",
+      "points": 10,
+      "threshold": [
+        52,
+        92
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM034",
+      "points": 8,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM035",
+      "points": 8,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "DM037",
+      "points": 10,
+      "threshold": [
+        35,
+        75
+      ],
+      "mechanism": "disease",
+      "register": "DM"
+    },
+    {
+      "code": "AST012",
+      "points": 15,
+      "threshold": [
+        45,
+        80
+      ],
+      "mechanism": "disease",
+      "register": "AST"
+    },
+    {
+      "code": "AST007",
+      "points": 20,
+      "threshold": [
+        45,
+        70
+      ],
+      "mechanism": "disease",
+      "register": "AST"
+    },
+    {
+      "code": "COPD010",
+      "points": 9,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "COPD"
+    },
+    {
+      "code": "DEM004",
+      "points": 14,
+      "threshold": [
+        35,
+        70
+      ],
+      "mechanism": "disease",
+      "register": "DEM"
+    },
+    {
+      "code": "MH002",
+      "points": 5,
+      "threshold": [
+        40,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "MH003",
+      "points": 3,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "MH006",
+      "points": 3,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "MH007",
+      "points": 3,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "MH011",
+      "points": 7,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "MH012",
+      "points": 7,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "MH"
+    },
+    {
+      "code": "NDH003",
+      "points": 20,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "NDH"
+    },
+    {
+      "code": "SMOK002",
+      "points": 25,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "disease",
+      "register": "SMOK002"
+    },
+    {
+      "code": "OB004",
+      "points": 5,
+      "threshold": [
+        10,
+        30
+      ],
+      "mechanism": "disease",
+      "register": "OB"
+    },
+    {
+      "code": "OB005",
+      "points": 13,
+      "threshold": [
+        50,
+        80
+      ],
+      "mechanism": "disease",
+      "register": "OB"
+    },
+    {
+      "code": "BP002",
+      "points": 15,
+      "threshold": [
+        50,
+        90
+      ],
+      "mechanism": "population"
+    },
+    {
+      "code": "SMOK004",
+      "points": 12,
+      "threshold": [
+        40,
+        90
+      ],
+      "mechanism": "population"
+    },
+    {
+      "code": "VI001",
+      "points": 18,
+      "threshold": [
+        89,
+        96
+      ],
+      "mechanism": "population",
+      "improvement_threshold": [
+        5,
+        18
+      ]
+    },
+    {
+      "code": "VI002",
+      "points": 18,
+      "threshold": [
+        86,
+        96
+      ],
+      "mechanism": "population",
+      "improvement_threshold": [
+        5,
+        23
+      ]
+    },
+    {
+      "code": "VI003",
+      "points": 18,
+      "threshold": [
+        81,
+        96
+      ],
+      "mechanism": "population",
+      "improvement_threshold": [
+        5,
+        30
+      ]
+    },
+    {
+      "code": "VI004",
+      "points": 10,
+      "threshold": [
+        50,
+        60
+      ],
+      "mechanism": "population"
+    },
+    {
+      "code": "CS005",
+      "points": 7,
+      "threshold": [
+        45,
+        80
+      ],
+      "mechanism": "cervical"
+    },
+    {
+      "code": "CS006",
+      "points": 4,
+      "threshold": [
+        45,
+        80
+      ],
+      "mechanism": "cervical"
+    }
+  ],
+  "total_points": 582,
+  "reference_population": 10295
+}

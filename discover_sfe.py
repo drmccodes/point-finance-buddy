@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 PUBLICATION = "https://www.gov.uk/government/publications/general-medical-services-statement-of-financial-entitlements-directions"
 TITLE = re.compile(
@@ -16,7 +16,8 @@ TITLE = re.compile(
 
 
 def download(url):
-    with urlopen(url, timeout=30) as response:
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urlopen(request, timeout=30) as response:
         return response.read()
 
 

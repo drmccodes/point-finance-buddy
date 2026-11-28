@@ -1,0 +1,189 @@
+"""Build a versioned QOF bundle from official publications and reviewed rules."""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+from datetime import date
+from html.parser import HTMLParser
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from zipfile import ZipFile
+
+from backtest import run
+from discover_sfe import discover, download
+
+NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/"
+POPULATION = NHS + "patients-registered-at-a-gp-practice"
+PREVALENCE = NHS + "quality-and-outcomes-framework-achievement-prevalence-and-exceptions-data"
+MONTH_NAMES = ("january", "february", "march", "april", "may", "june", "july",
+               "august", "september", "october", "november", "december")
+
+
+class Links(HTMLParser):
+    def __init__(self, page):
+        super().__init__()
+        self.urls = set()
+        self.feed(page.decode("utf-8"))
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            link = dict(attrs).get("href")
+            if link:
+                self.urls.add(link)
+
+
+def archive_link(links, pattern):
+    matches = [
+        url for url in links.urls
+        if urlsplit(url).scheme == "https" and urlsplit(url).netloc == "files.digital.nhs.uk"
+        and re.fullmatch(pattern, Path(urlsplit(url).path).name, re.IGNORECASE)
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one official archive matching {pattern}: {matches}")
+    return matches[0]
+
+
+def population_release(today, reference):
+    months = []
+    for url in Links(download(POPULATION)).urls:
+        path = urlsplit(url).path.rstrip("/")
+        if path.rsplit("/", 1)[0] != urlsplit(POPULATION).path:
+            continue
+        match = re.fullmatch(f"({'|'.join(MONTH_NAMES)})-(20[0-9]{{2}})", path.rsplit("/", 1)[-1])
+        if match:
+            month = date(int(match[2]), MONTH_NAMES.index(match[1]) + 1, 1)
+            if month <= min(today, reference):
+                months.append((month, "https://digital.nhs.uk" + path))
+    if not months:
+        raise ValueError("No usable NHS population snapshot")
+    return max(months)
+
+
+def population_tables(total_archive, female_archive, snapshot):
+    def rows(data):
+        with ZipFile(io.BytesIO(data)) as archive:
+            members = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+            if len(members) != 1:
+                raise ValueError("Expected a single population CSV")
+            with archive.open(members[0]) as source:
+                yield from csv.DictReader(io.TextIOWrapper(source, encoding="utf-8-sig"))
+
+    totals = {}
+    for row in rows(total_archive):
+        if row["TYPE"] != "GP" or row["SEX"] != "ALL" or row["AGE"] != "ALL":
+            continue
+        if row["EXTRACT_DATE"] != snapshot or row["CODE"] in totals:
+            raise ValueError("Unexpected population snapshot date or duplicate practice")
+        count = int(row["NUMBER_OF_PATIENTS"])
+        if count > 0:
+            totals[row["CODE"]] = count
+    targets = {}
+    age_counts = {}
+    for row in rows(female_archive):
+        code = row["ORG_CODE"]
+        age = row["AGE"]
+        if code not in totals or row["SEX"] != "FEMALE" or not age.isdigit() or not 25 <= int(age) <= 64:
+            continue
+        if row["EXTRACT_DATE"] != snapshot:
+            raise ValueError("Cervical target population date differs from list size date")
+        age_counts.setdefault(code, set())
+        if age in age_counts[code]:
+            raise ValueError(f"Duplicate cervical age count: {code} {age}")
+        age_counts[code].add(age)
+        targets[code] = targets.get(code, 0) + int(row["NUMBER_OF_PATIENTS"])
+    complete = {
+        code: target for code, target in targets.items()
+        if len(age_counts[code]) == 40 and 0 <= target <= totals[code]
+    }
+    if len(totals) < 5000 or len(complete) < 0.95 * len(totals):
+        raise ValueError("Insufficient published population data")
+    share = sum(complete.values()) / sum(totals[code] for code in complete)
+    return share, {code: [totals[code], complete.get(code)] for code in sorted(totals)}
+
+
+def prevalence_releases(today):
+    available = []
+    path_prefix = urlsplit(PREVALENCE).path + "/"
+    for url in Links(download(PREVALENCE)).urls:
+        path = urlsplit(url).path.rstrip("/")
+        if not path.startswith(path_prefix):
+            continue
+        season = path.removeprefix(path_prefix)
+        if re.fullmatch(r"20[0-9]{2}-[0-9]{2}", season) and int(season[:4]) < today.year:
+            available.append((season, "https://digital.nhs.uk" + path))
+    if len(available) < 3:
+        raise ValueError("Three historical NHS releases are required")
+    return sorted(set(available))[-3:]
+
+
+def refresh(today, output, previous=None):
+    year = today.year - (today.month < 4)
+    rule_path = Path(__file__).parent / "rules" / f"{year}.json"
+    reviewed = json.loads(rule_path.read_text())
+    if discover(year)["documents"] != reviewed["documents"]:
+        raise ValueError("SFE documents changed. Review the affected rules before publishing.")
+    reference = date.fromisoformat(reviewed["reference_date"])
+    snapshot, pop_page = population_release(today, reference)
+    publications = prevalence_releases(today)
+    with TemporaryDirectory() as directory:
+        archives = []
+        sources = {}
+        for season, page in publications:
+            link = archive_link(Links(download(page)), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip")
+            path = Path(directory) / f"{season}.zip"
+            content = download(link)
+            path.write_bytes(content)
+            archives.append(path)
+            sources[link] = hashlib.sha256(content).hexdigest()
+        pop_links = Links(download(pop_page))
+        totals = archive_link(pop_links, r"gp-reg-pat-prac-(?:sing-age-)?all\.zip")
+        females = archive_link(pop_links, r"gp-reg-pat-prac-sing-age-female\.zip")
+        total_data, female_data = download(totals), download(females)
+        sources[totals] = hashlib.sha256(total_data).hexdigest()
+        sources[females] = hashlib.sha256(female_data).hexdigest()
+        inputs = dict(
+            schema=1, fy=year, rules_sha256=hashlib.sha256(rule_path.read_bytes()).hexdigest(),
+            sources=sources,
+        )
+        if previous and previous.get("inputs") == inputs:
+            return None
+        share, populations = population_tables(total_data, female_data, snapshot.isoformat())
+        if sum(row["points"] for row in reviewed["indicators"]) != reviewed["total_points"]:
+            raise ValueError("Point total differs from the reviewed schedule")
+        model = run(rule_path, archives)
+        for fold in model["folds"]:
+            metrics = fold["metrics"][model["selected_model"]]
+            if metrics["all"]["wape"] > 0.30 or not 0.65 <= metrics["all"]["coverage_80"] <= 0.95:
+                raise ValueError("Historical performance fell outside publication limits")
+        bundle = dict(
+            inputs=inputs, year=year, pointValue=float(reviewed["point_value"]),
+            referencePopulation=reviewed["reference_population"],
+            referenceDate=reviewed["reference_date"], populationDate=snapshot.isoformat(),
+            populationSource=pop_page, prevalenceSource=publications[-1][1],
+            rulesSource=reviewed["publication"], nationalCervicalShare=share,
+            indicators=reviewed["indicators"], model=model, populations=populations,
+        )
+        payload = json.dumps(bundle, separators=(",", ":"), sort_keys=True).encode() + b"\n"
+        digest = hashlib.sha256(payload).hexdigest()
+        output.mkdir(parents=True, exist_ok=True)
+        (output / f"{year}-{digest}.json").write_bytes(payload)
+        index = dict(schema=1, year=year, bundle=f"{year}-{digest}.json", inputs=inputs)
+        pending = output / "latest.tmp"
+        pending.write_text(json.dumps(index, indent=2) + "\n")
+        pending.replace(output / "latest.json")
+        return index
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--date", type=date.fromisoformat, default=date.today())
+    parser.add_argument("--output", type=Path, default=Path("data"))
+    args = parser.parse_args()
+    index = args.output / "latest.json"
+    previous = json.loads(index.read_text()) if index.exists() else None
+    if refresh(args.date, args.output, previous) is None:
+        print("Official inputs are unchanged")

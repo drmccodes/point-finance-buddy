@@ -45,8 +45,8 @@ def full_achievement_value(indicators, point_value, cpi, disease_factors, cervic
             case Mechanism.POPULATION:
                 factor = cpi
             case Mechanism.CERVICAL:
-                # Annex E gives cervical screening its own adjustment.
-                factor = cervical_factor
+                # Annex E sets the target-population factor. Section 6(9) applies CPI.
+                factor = cpi * cervical_factor
             case _:
                 raise ValueError(f"Unknown payment mechanism: {indicator.code}")
 
