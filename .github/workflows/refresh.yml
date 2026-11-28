@@ -1,6 +1,11 @@
 name: Refresh published estimates
 on:
   workflow_dispatch:
+    inputs:
+      source_manifest:
+        description: Fresh official publication links from the scheduler (optional for local/manual discovery)
+        required: false
+        type: string
 permissions:
   contents: write
 concurrency:
@@ -13,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Verify engine and refresh public bundle
+        env:
+          QOF_SOURCE_MANIFEST: ${{ inputs.source_manifest }}
         run: |
           python3 -m unittest discover
           node --test scheduler/worker.test.mjs
