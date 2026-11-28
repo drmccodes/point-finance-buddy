@@ -1,0 +1,29 @@
+name: Refresh published estimates
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '19 7 5 4,9 *'
+    - cron: '19 7 20 1 *'
+permissions:
+  contents: write
+concurrency:
+  group: point-finance-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify engine and refresh public bundle
+        run: |
+          python3 -m unittest discover
+          python3 update.py
+      - name: Publish validated output atomically
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name=github-actions -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh official QOF data"
+          git push origin HEAD:main
