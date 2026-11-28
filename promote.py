@@ -1,10 +1,8 @@
-"""Move the approved pointer (what the live app reads) towards the latest verified bundle.
+"""Publish a per-year pointer (data/pointer-<year>.json) for the latest verified bundle.
 
-data/latest.json is written by every verified refresh and is what staging previews.
-data/approved.json is what the live app reads. Routine refreshes of the year the app already
-shows are promoted automatically; a different financial year waits for the owner's approval.
+data/latest.json is written by every verified refresh and is what staging previews. The live app reads
+pointer-<year>.json only for a year the owner has approved in RALPH.
 """
-import argparse
 import hashlib
 import json
 import re
@@ -29,29 +27,24 @@ def write_pointer(path, index):
     pending.replace(path)
 
 
-def promote(output, approve_year=None):
-    """Return initialised, unchanged, updated, pending or approved."""
+def promote(output):
+    """Write data/pointer-<year>.json for the latest verified bundle.
+
+    Return initialised (first ever), pending (a financial year not seen before: needs a review),
+    updated or unchanged. A year's pointer is published straight away: the live app only follows it
+    once the owner has approved that year inside RALPH (Superadmin > QOF catalogue).
+    """
     latest = read_pointer(output / "latest.json")
-    target = output / "approved.json"
+    target = output / f"pointer-{latest['year']}.json"
     if not target.exists():
+        first = not any(output.glob("pointer-*.json"))
         write_pointer(target, latest)
-        return "initialised"
-    approved = read_pointer(target)
-    if approve_year is not None:
-        if latest["year"] != approve_year:
-            raise ValueError(f"Latest verified bundle is {latest['year']}, not {approve_year}")
-        write_pointer(target, latest)
-        return "approved" if approved != latest else "unchanged"
-    if approved["year"] != latest["year"]:
-        return "pending"
-    if approved == latest:
+        return "initialised" if first else "pending"
+    if read_pointer(target) == latest:
         return "unchanged"
     write_pointer(target, latest)
     return "updated"
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--approve", type=int, metavar="YEAR", help="Approve the latest bundle for this year")
-    args = parser.parse_args()
-    print(promote(Path("data"), args.approve))
+    print(promote(Path("data")))
