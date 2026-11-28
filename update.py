@@ -19,6 +19,8 @@ from discover_sfe import discover, download
 NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/"
 POPULATION = NHS + "patients-registered-at-a-gp-practice"
 PREVALENCE = NHS + "quality-and-outcomes-framework-achievement-prevalence-and-exceptions-data"
+POP_TOTAL = r"gp-reg-pat-prac-(?:sing-age-)?all\.zip"
+POP_FEMALE = r"gp-reg-pat-prac-sing-age-female\.zip"
 MONTH_NAMES = ("january", "february", "march", "april", "may", "june", "july",
                "august", "september", "october", "november", "december")
 
@@ -58,9 +60,12 @@ def population_release(today, reference):
             month = date(int(match[2]), MONTH_NAMES.index(match[1]) + 1, 1)
             if month <= min(today, reference):
                 months.append((month, "https://digital.nhs.uk" + path))
-    if not months:
-        raise ValueError("No usable NHS population snapshot")
-    return max(months)
+    for month, page in sorted(set(months), reverse=True)[:3]:
+        links = Links(download(page))
+        if not any(url.split("/")[-1].lower() == "gp-reg-pat-prac-sing-age-female.zip" for url in links.urls):
+            continue
+        return month, page, archive_link(links, POP_TOTAL), archive_link(links, POP_FEMALE)
+    raise ValueError("No usable NHS population snapshot")
 
 
 def population_rows(data):
@@ -146,7 +151,7 @@ def refresh(today, output, previous=None):
     if discover(year)["documents"] != reviewed["documents"]:
         raise ValueError("SFE documents changed. Review the affected rules before publishing.")
     reference = date.fromisoformat(reviewed["reference_date"])
-    snapshot, pop_page = population_release(today, reference)
+    snapshot, pop_page, totals, females = population_release(today, reference)
     if today >= reference.replace(day=20) and snapshot != reference:
         raise ValueError("The contractual January list-size release is still pending")
     publications = prevalence_releases(today)
@@ -163,13 +168,10 @@ def refresh(today, output, previous=None):
             sources[link] = hashlib.sha256(content).hexdigest()
             january = f"{int(season[:4]) + 1}-01-01"
             jan_release = POPULATION + f"/january-{january[:4]}"
-            jan_link = archive_link(Links(download(jan_release)), r"gp-reg-pat-prac-(?:sing-age-)?all\.zip")
+            jan_link = archive_link(Links(download(jan_release)), POP_TOTAL)
             jan_data = download(jan_link)
             january_archives.append((january, jan_data))
             sources[jan_link] = hashlib.sha256(jan_data).hexdigest()
-        pop_links = Links(download(pop_page))
-        totals = archive_link(pop_links, r"gp-reg-pat-prac-(?:sing-age-)?all\.zip")
-        females = archive_link(pop_links, r"gp-reg-pat-prac-sing-age-female\.zip")
         total_data, female_data = download(totals), download(females)
         sources[totals] = hashlib.sha256(total_data).hexdigest()
         sources[females] = hashlib.sha256(female_data).hexdigest()

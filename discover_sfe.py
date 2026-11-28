@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -17,7 +18,12 @@ TITLE = re.compile(
 
 
 def download(url):
-    request = Request(url, headers={
+    nhs_origin = "https://digital.nhs.uk/data-and-information/publications/statistical/"
+    gateway = "https://point-finance-publications.drmiriamcarone.workers.dev/"
+    request_url = url
+    if os.environ.get("NHS_DISCOVERY_ON_CLOUDFLARE") == "1" and url.startswith(nhs_origin):
+        request_url = gateway + url.removeprefix(nhs_origin)
+    request = Request(request_url, headers={
         "User-Agent": "PointFinanceBuddy/1.0 (+https://github.com/drmccodes/point-finance-buddy)",
         "Accept": "*/*",
     })
@@ -27,7 +33,7 @@ def download(url):
     except HTTPError as error:
         raise RuntimeError(
             f"Official source returned HTTP {error.code}: {url} "
-            f"(server: {error.headers.get('Server', 'unspecified')})"
+            f"via {urlsplit(request_url).netloc} (server: {error.headers.get('Server', 'unspecified')})"
         ) from error
 
 
