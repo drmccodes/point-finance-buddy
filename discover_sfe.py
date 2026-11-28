@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-import os
 import re
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -18,16 +17,7 @@ TITLE = re.compile(
 
 
 def download(url):
-    nhs_origin = "https://digital.nhs.uk/data-and-information/publications/statistical/"
-    gateway = "https://point-finance-publications.drmiriamcarone.workers.dev/"
-    request_url = url
-    files_origin = "https://files.digital.nhs.uk/"
-    if os.environ.get("NHS_DISCOVERY_ON_CLOUDFLARE") == "1":
-        if url.startswith(nhs_origin):
-            request_url = gateway + url.removeprefix(nhs_origin)
-        elif url.startswith(files_origin):
-            request_url = gateway + "exports/" + url.removeprefix(files_origin)
-    request = Request(request_url, headers={
+    request = Request(url, headers={
         "User-Agent": "PointFinanceBuddy/1.0 (+https://github.com/drmccodes/point-finance-buddy)",
         "Accept": "*/*",
     })
@@ -37,10 +27,7 @@ def download(url):
     except HTTPError as error:
         raise RuntimeError(
             f"Official source returned HTTP {error.code}: {url} "
-            f"via {urlsplit(request_url).netloc} "
-            f"(server: {error.headers.get('Server', 'unspecified')}, "
-            f"placement: {error.headers.get('CF-Placement', 'unspecified')}, "
-            f"NHS status: {error.headers.get('X-NHS-Upstream-Status', 'unspecified')})"
+            f"(server: {error.headers.get('Server', 'unspecified')})"
         ) from error
 
 

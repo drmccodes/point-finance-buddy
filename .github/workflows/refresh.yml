@@ -1,17 +1,6 @@
 name: Refresh published estimates
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '*.py'
-      - 'rules/**'
-      - 'scheduler/**'
-      - 'publications/**'
-      - '.github/workflows/refresh.yml'
-  schedule:
-    - cron: '19 7 5 4,9 *'
-    - cron: '19 7 20 1 *'
 permissions:
   contents: write
 concurrency:
@@ -20,8 +9,6 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    env:
-      NHS_DISCOVERY_ON_CLOUDFLARE: "1"
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
