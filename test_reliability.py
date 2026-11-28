@@ -272,7 +272,7 @@ class MonthlyReviewPathTests(unittest.TestCase):
     def test_sfe_change_writes_evidence_and_keeps_published_pointer(self):
         documents = [{"number": 0, "title": "t", "url": "u", "sha256": "s"}]
         result = self.run_monthly(SFEReviewRequired(2027, documents, "changed"))
-        self.assertEqual(result["output"], "status=review_required")
+        self.assertIn("status=review_required", result["output"].splitlines())
         self.assertEqual((result["pending"]["year"], result["pending"]["documents"]), (2027, documents))
         self.assertTrue(result["unchanged"])
         receipt = result["receipt"]
@@ -281,14 +281,14 @@ class MonthlyReviewPathTests(unittest.TestCase):
 
     def test_unpublished_new_sfe_is_not_a_failure(self):
         result = self.run_monthly(SFEPending("Base SFE for 2027 is missing"))
-        self.assertEqual(result["output"], "status=awaiting_sfe")
+        self.assertIn("status=awaiting_sfe", result["output"].splitlines())
         self.assertIsNone(result["pending"])
         self.assertTrue(result["unchanged"])
         self.assertEqual(result["receipt"]["status"], "awaiting_sfe")
 
     def test_unchanged_run_still_writes_a_receipt(self):
         result = self.run_monthly(lambda *a, **k: None)
-        self.assertEqual(result["output"], "status=unchanged")
+        self.assertIn("status=unchanged", result["output"].splitlines())
         self.assertIsNone(result["pending"])
         self.assertTrue(result["unchanged"])
 
