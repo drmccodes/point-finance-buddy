@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import re
+import time
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -16,19 +18,29 @@ TITLE = re.compile(
 )
 
 
-def download(url):
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+
+
+def download(url, attempts=4, opener=urlopen, sleep=time.sleep):
+    """Fetch a URL, retrying transient HTTP and network failures with backoff."""
     request = Request(url, headers={
         "User-Agent": "PointFinanceBuddy/1.0 (+https://github.com/drmccodes/point-finance-buddy)",
         "Accept": "*/*",
     })
-    try:
-        with urlopen(request, timeout=30) as response:
-            return response.read()
-    except HTTPError as error:
-        raise RuntimeError(
-            f"Official source returned HTTP {error.code}: {url} "
-            f"(server: {error.headers.get('Server', 'unspecified')})"
-        ) from error
+    for attempt in range(1, attempts + 1):
+        try:
+            with opener(request, timeout=60) as response:
+                return response.read()
+        except HTTPError as error:
+            if error.code not in RETRYABLE_STATUS or attempt == attempts:
+                raise RuntimeError(
+                    f"Official source returned HTTP {error.code}: {url} "
+                    f"(server: {error.headers.get('Server', 'unspecified')})"
+                ) from error
+        except (OSError, HTTPException) as error:
+            if attempt == attempts:
+                raise RuntimeError(f"Official source unreachable: {url} ({type(error).__name__})") from error
+        sleep(5 * 2 ** attempt)
 
 
 def discover(year, fetch=download):

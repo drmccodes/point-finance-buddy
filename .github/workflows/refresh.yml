@@ -3,9 +3,14 @@ on:
   schedule:
     - cron: '37 9 20 * *'
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: 'Rehearse the SFE review PR and failure issue with fixtures. Publishes nothing and never touches main.'
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ['*.py', '.github/workflows/refresh.yml', 'rules/**']
+    paths: ['*.py', 'scripts/**', '.github/workflows/refresh.yml', 'rules/**']
 permissions:
   contents: write
   issues: write
@@ -15,12 +20,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   refresh:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || !inputs.rehearsal
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Verify calculations
         run: python3 -m unittest discover
       - name: Discover official releases and validate data
@@ -36,61 +44,54 @@ jobs:
           git add data status/last-check.json
           if ! git diff --cached --quiet; then
             git commit -m 'Verify official QOF sources'
-            git push origin HEAD:main
+            for attempt in 1 2 3; do
+              git push origin HEAD:main && exit 0
+              git fetch origin main && git rebase origin/main
+            done
+            exit 1
           fi
       - name: Open SFE review change
         if: steps.refresh.outputs.status == 'review_required'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          year=$(python3 -c 'import json; print(int(json.load(open("pending-sfe.json"))["year"]))')
-          digest=$(sha256sum pending-sfe.json | cut -c1-16)
-          branch="review/sfe-$year-$digest"
-          existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            echo "Review already open: #$existing"
-            exit 0
-          fi
-          proposal="proposals/sfe-$year-$digest.json"
-          if [ -f "$proposal" ]; then
-            echo "Evidence is already on main; reviewed rules are still missing or outdated."
-            exit 1
-          fi
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-            git fetch origin "$branch"
-            git switch -c "$branch" FETCH_HEAD
-            cmp pending-sfe.json "$proposal"
-          else
-            git switch -c "$branch"
-            mkdir -p proposals
-            mv pending-sfe.json "$proposal"
-            git add proposals
-            git commit -m "Propose SFE $year evidence for review"
-            git push origin "$branch"
-          fi
-          gh pr create --base main --head "$branch" --title "Review SFE $year financial rules" \
-            --body "@drmccodes: Review the official evidence in this PR, implement or update rules/$year.json with verified indicator mappings and document hashes, and merge only after checking it. No new bundle is published until reviewed rules match official sources. Merging a reviewed rules change automatically runs the refresh." \
-            --assignee drmccodes
+        run: scripts/open_sfe_review.sh
       - name: Report refresh failure
         if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          title='QOF monthly refresh failed'
-          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          body="@drmccodes The QOF workflow failed. Review the run: $url. The last validated bundle remains available."
-          issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "$body"
-          else
-            gh issue create --title "$title" --body "$body" --assignee drmccodes
-          fi
+        run: scripts/report_failure.sh
       - name: Close resolved refresh failure
         if: success() && (steps.refresh.outputs.status == 'updated' || steps.refresh.outputs.status == 'unchanged')
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: scripts/close_failure.sh
+
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      BRANCH_PREFIX: rehearsal
+      TITLE_PREFIX: '[Rehearsal, please ignore] '
+      ISSUE_TITLE: 'QOF refresh rehearsal (please ignore)'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Open the SFE review PR twice (second run must reuse it)
         run: |
-          issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
-          if [ -n "$issue" ]; then
-            gh issue close "$issue" --comment "Verified by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          fi
+          printf '{"year": 2099, "documents": [{"number": 0, "title": "fixture", "sha256": "0"}], "reason": "rehearsal"}\n' > pending-sfe.json
+          git config user.name github-actions
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          scripts/open_sfe_review.sh
+          git switch --detach "$GITHUB_SHA"
+          scripts/open_sfe_review.sh | tee second.txt
+          grep -q 'Review already open' second.txt
+          gh pr list --search 'Rehearsal in:title' --state open --json number,title,assignees,headRefName
+      - name: Open and update the failure issue
+        run: |
+          scripts/report_failure.sh
+          scripts/report_failure.sh
+          gh issue list --search 'rehearsal in:title' --state open --json number,title,assignees,comments
+      - name: Clean up rehearsal PR and issue
+        if: always()
+        run: |
+          for pr in $(gh pr list --search 'Rehearsal in:title' --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("rehearsal/")) | .number'); do
+            gh pr close "$pr" --delete-branch --comment 'Rehearsal finished.'
+          done
+          scripts/close_failure.sh

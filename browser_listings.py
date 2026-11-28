@@ -4,6 +4,7 @@ import os
 import re
 import time
 from urllib.error import HTTPError
+from http.client import HTTPException
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 from update import POPULATION, PREVALENCE
@@ -55,6 +56,10 @@ class BrowserListings:
                 if delay > 60:
                     raise RuntimeError("Browser Run quota or prolonged rate limit") from None
                 self.sleep(max(11, delay))
+            except (OSError, HTTPException, json.JSONDecodeError) as error:
+                if attempt == 2:
+                    raise RuntimeError(f"Browser Run unreachable for {page} ({type(error).__name__})") from None
+                self.sleep(11)
         links = body.get("result")
         if body.get("success") is not True or not isinstance(links, list) or not links or len(links) > 10000:
             raise ValueError(f"Invalid Browser Run listing response for {page}")
