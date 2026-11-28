@@ -19,3 +19,9 @@ Setup: add repository variable CLOUDFLARE_ACCOUNT_ID and Actions secret CLOUDFLA
 Changed SFE documents or a new SFE year open a review PR with official document hashes, without changing published estimates. A reviewer must implement or update and merge the reviewed rules file; merging an evidence-only PR is not approval. Failed runs open or update an assigned issue and preserve the last verified bundle.
 
 Run python3 -m unittest discover to test the engine and listing adapter. python3 monthly.py uses the Browser Run credential. python3 update.py supports direct discovery where the NHS pages are accessible. To roll back, restore a known-good data/latest.json pointer; RALPH validates the immutable bundle SHA-256. No application deployment is needed.
+
+## Reliability notes
+
+Downloads and Browser Run calls retry transient HTTP and network failures with backoff; permanent errors fail the run and open the failure issue. The publish step rebases and retries if main moved during the run. If the calculation code changes, bump `methodology` in `update.py` so the next run republishes (unchanged inputs otherwise keep the existing bundle).
+
+To rehearse the review PR and failure issue without publishing anything, run the workflow manually with `rehearsal` ticked. It opens a clearly labelled fixture PR and issue (assigned to the owner, so GitHub emails the owner), checks they are reused on a second call, then closes and deletes them.
