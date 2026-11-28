@@ -82,16 +82,20 @@ jobs:
           git switch --detach "$GITHUB_SHA"
           scripts/open_sfe_review.sh | tee second.txt
           grep -q 'Review already open' second.txt
-          gh pr list --search 'Rehearsal in:title' --state open --json number,title,assignees,headRefName
+          gh pr list --state open --json number,title,assignees,headRefName
       - name: Open and update the failure issue
         run: |
           scripts/report_failure.sh
           scripts/report_failure.sh
-          gh issue list --search 'rehearsal in:title' --state open --json number,title,assignees,comments
-      - name: Clean up rehearsal PR and issue
+          gh issue list --state open --json number,title,assignees,comments
+      - name: Clean up rehearsal PR and branch
         if: always()
         run: |
-          for pr in $(gh pr list --search 'Rehearsal in:title' --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("rehearsal/")) | .number'); do
-            gh pr close "$pr" --delete-branch --comment 'Rehearsal finished.'
+          gh pr list --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("rehearsal/")) | "\(.number) \(.headRefName)"' |
+          while read -r pr branch; do
+            gh pr close "$pr" --comment 'Rehearsal finished.'
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$branch"
           done
-          scripts/close_failure.sh
+      - name: Clean up rehearsal issue
+        if: always()
+        run: scripts/close_failure.sh
