@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -16,9 +17,18 @@ TITLE = re.compile(
 
 
 def download(url):
-    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urlopen(request, timeout=30) as response:
-        return response.read()
+    request = Request(url, headers={
+        "User-Agent": "PointFinanceBuddy/1.0 (+https://github.com/drmccodes/point-finance-buddy)",
+        "Accept": "*/*",
+    })
+    try:
+        with urlopen(request, timeout=30) as response:
+            return response.read()
+    except HTTPError as error:
+        raise RuntimeError(
+            f"Official source returned HTTP {error.code}: {url} "
+            f"(server: {error.headers.get('Server', 'unspecified')})"
+        ) from error
 
 
 def discover(year, fetch=download):
