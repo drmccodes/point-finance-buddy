@@ -37,7 +37,10 @@ def download(url):
     except HTTPError as error:
         raise RuntimeError(
             f"Official source returned HTTP {error.code}: {url} "
-            f"via {urlsplit(request_url).netloc} (server: {error.headers.get('Server', 'unspecified')})"
+            f"via {urlsplit(request_url).netloc} "
+            f"(server: {error.headers.get('Server', 'unspecified')}, "
+            f"placement: {error.headers.get('CF-Placement', 'unspecified')}, "
+            f"NHS status: {error.headers.get('X-NHS-Upstream-Status', 'unspecified')})"
         ) from error
 
 

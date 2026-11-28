@@ -21,7 +21,10 @@ export default {
     const expected = archive ? !type.includes('text/html') : type.includes('text/html');
     if (!upstream.ok || !expected) {
       await upstream.body?.cancel();
-      return new Response(null, { status: upstream.status === 404 ? 404 : 502 });
+      return new Response(null, {
+        status: upstream.status === 404 ? 404 : 502,
+        headers: { 'X-NHS-Upstream-Status': String(upstream.status) },
+      });
     }
     // The response is source data. Browsers must not execute any upstream HTML.
     return new Response(upstream.body, {
