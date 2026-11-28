@@ -10,7 +10,7 @@ from urllib.request import urlopen
 PUBLICATION = "https://www.gov.uk/government/publications/general-medical-services-statement-of-financial-entitlements-directions"
 TITLE = re.compile(
     r"General Medical Services Statement of Financial Entitlements"
-    r"(?: \(Amendment\)(?: \(No\. (\d+)\))?)? Directions (\d{4})",
+    r"(?: \(Amendment\)(?: \(No\.\s*(\d+)\))?)? Directions (\d{4})",
     re.IGNORECASE,
 )
 
