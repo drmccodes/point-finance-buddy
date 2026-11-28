@@ -53,12 +53,17 @@ jobs:
       - name: Open SFE review change
         if: steps.refresh.outputs.status == 'review_required'
         run: scripts/open_sfe_review.sh
+      - name: Note that the new SFE is not published yet
+        if: steps.refresh.outputs.status == 'awaiting_sfe'
+        run: scripts/open_wait_issue.sh
       - name: Report refresh failure
         if: failure()
         run: scripts/report_failure.sh
       - name: Close resolved refresh failure
         if: success() && (steps.refresh.outputs.status == 'updated' || steps.refresh.outputs.status == 'unchanged')
-        run: scripts/close_failure.sh
+        run: |
+          scripts/close_failure.sh
+          ISSUE_TITLE='New SFE needed for the new financial year' scripts/close_failure.sh
 
   rehearsal:
     if: github.event_name == 'workflow_dispatch' && inputs.rehearsal

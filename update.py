@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from backtest import run
-from discover_sfe import discover, download
+from discover_sfe import SFEPending, discover, download
 
 NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/"
 POPULATION = NHS + "patients-registered-at-a-gp-practice"

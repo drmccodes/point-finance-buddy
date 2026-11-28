@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from browser_listings import BrowserListings
+from discover_sfe import SFEPending
 from update import SFEReviewRequired, refresh
 
 
@@ -30,6 +31,9 @@ def main():
         })
         status = "review_required"
         print(str(review))
+    except SFEPending as waiting:
+        status = "awaiting_sfe"
+        print(f"{waiting}. Serving the last validated bundle.")
     index = json.loads((output / "latest.json").read_text())
     bundle_path = output / index["bundle"]
     if index["bundle"] != f'{index["year"]}-{hashlib.sha256(bundle_path.read_bytes()).hexdigest()}.json':

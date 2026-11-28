@@ -43,6 +43,10 @@ def download(url, attempts=4, opener=urlopen, sleep=time.sleep):
         sleep(5 * 2 ** attempt)
 
 
+class SFEPending(ValueError):
+    """The official SFE for this year is not published yet."""
+
+
 def discover(year, fetch=download):
     path = urlsplit(PUBLICATION).path
     publication = json.loads(fetch(f"https://www.gov.uk/api/content{path}"))
@@ -61,7 +65,7 @@ def discover(year, fetch=download):
             raise ValueError(f"Duplicate SFE document number: {number}")
         documents[number] = {"title": title, "url": url}
     if 0 not in documents:
-        raise ValueError(f"Base SFE for {year} is missing")
+        raise SFEPending(f"Base SFE for {year} is missing")
     if sorted(documents) != list(range(max(documents) + 1)):
         raise ValueError("SFE amendment sequence has a gap")
     result = []

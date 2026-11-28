@@ -17,6 +17,7 @@ from zipfile import ZipFile
 import monthly
 from browser_listings import BrowserListings
 from discover_sfe import discover, download
+from discover_sfe import SFEPending
 from update import PREVALENCE, SFEReviewRequired, population_tables, validate_schedule
 from valuation import Indicator, Mechanism, full_achievement_value
 
@@ -121,7 +122,7 @@ class SfeDiscoveryTests(unittest.TestCase):
         self.assertTrue(all(len(d["sha256"]) == 64 for d in result["documents"]))
 
     def test_missing_base_gap_and_foreign_host_are_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Base SFE"):
+        with self.assertRaises(SFEPending):
             self.run_discover([f"{self.NAME} (Amendment) Directions 2026"])
         with self.assertRaisesRegex(ValueError, "gap"):
             self.run_discover([f"{self.NAME} Directions 2026", f"{self.NAME} (Amendment) (No. 3) Directions 2026"])
@@ -277,6 +278,13 @@ class MonthlyReviewPathTests(unittest.TestCase):
         receipt = result["receipt"]
         self.assertEqual((receipt["status"], receipt["run_id"], receipt["practice_count"] > 5000),
                          ("review_required", "7", True))
+
+    def test_unpublished_new_sfe_is_not_a_failure(self):
+        result = self.run_monthly(SFEPending("Base SFE for 2027 is missing"))
+        self.assertEqual(result["output"], "status=awaiting_sfe")
+        self.assertIsNone(result["pending"])
+        self.assertTrue(result["unchanged"])
+        self.assertEqual(result["receipt"]["status"], "awaiting_sfe")
 
     def test_unchanged_run_still_writes_a_receipt(self):
         result = self.run_monthly(lambda *a, **k: None)
