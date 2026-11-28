@@ -21,8 +21,12 @@ def download(url):
     nhs_origin = "https://digital.nhs.uk/data-and-information/publications/statistical/"
     gateway = "https://point-finance-publications.drmiriamcarone.workers.dev/"
     request_url = url
-    if os.environ.get("NHS_DISCOVERY_ON_CLOUDFLARE") == "1" and url.startswith(nhs_origin):
-        request_url = gateway + url.removeprefix(nhs_origin)
+    files_origin = "https://files.digital.nhs.uk/"
+    if os.environ.get("NHS_DISCOVERY_ON_CLOUDFLARE") == "1":
+        if url.startswith(nhs_origin):
+            request_url = gateway + url.removeprefix(nhs_origin)
+        elif url.startswith(files_origin):
+            request_url = gateway + "exports/" + url.removeprefix(files_origin)
     request = Request(request_url, headers={
         "User-Agent": "PointFinanceBuddy/1.0 (+https://github.com/drmccodes/point-finance-buddy)",
         "Accept": "*/*",
