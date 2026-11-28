@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from update import POPULATION, PREVALENCE, prevalence_releases, refresh, source_manifest, links_for, archive_link, population_release
+from update import POPULATION, PREVALENCE, prevalence_releases, refresh, links_for, archive_link, population_release, SFEReviewRequired
 
 from valuation import Indicator, Mechanism, full_achievement_value
 
@@ -63,41 +63,34 @@ class EngineTests(unittest.TestCase):
 
 
 
-    def test_manifest_uses_fresh_official_links_without_network(self):
-        today = date(2026, 11, 28)
-        q = f"{PREVALENCE}/2025-26"
-        p = f"{POPULATION}/november-2026"
+    def test_listing_finds_new_releases_and_corrections(self):
+        today = date(2027, 9, 20)
+        q = f"{PREVALENCE}/2026-27"
+        p = f"{POPULATION}/september-2027"
         z = "https://files.digital.nhs.uk/AA/123ABC/"
-        raw = json.dumps({"schema": 1, "date": today.isoformat(), "pages": {
-            PREVALENCE: [f"{PREVALENCE}/2023-24", f"{PREVALENCE}/2024-25", q],
+        pages = {
+            PREVALENCE: [f"{PREVALENCE}/2024-25", f"{PREVALENCE}/2025-26", q],
             POPULATION: [p],
-            q: [z + "QOF_2526_v3.zip"],
+            q: [z + "QOF_2627_v3.zip"],
             p: [z + "gp-reg-pat-prac-all.zip", z + "gp-reg-pat-prac-sing-age-female.zip"],
-        }})
-        manifest = source_manifest(raw, today)
-        with patch("update.download", side_effect=AssertionError("unexpected index HTTP request")):
-            self.assertEqual(prevalence_releases(today, manifest)[-1][1], q)
-            self.assertEqual(archive_link(links_for(q, manifest), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip"),
-                             z + "QOF_2526_v3.zip")
-            self.assertEqual(population_release(today, date(2027, 1, 1), manifest)[0], date(2026, 11, 1))
+        }
+        with patch("update.download", side_effect=AssertionError("unexpected direct listing HTTP request")):
+            self.assertEqual(prevalence_releases(today, pages.__getitem__)[-1][1], q)
+            self.assertEqual(archive_link(links_for(q, pages.__getitem__), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip"), z + "QOF_2627_v3.zip")
+            self.assertEqual(population_release(today, date(2028, 1, 1), pages.__getitem__)[0], date(2027, 9, 1))
 
-    def test_manifest_rejects_stale_or_non_official_links(self):
-        today = date(2026, 11, 28)
-        payload = {"schema": 1, "date": "2026-11-27", "pages": {
-            POPULATION: [POPULATION + "/november-2026"],
-            PREVALENCE: [PREVALENCE + "/2025-26"],
-        }}
-        with self.assertRaisesRegex(ValueError, "date mismatch"):
-            source_manifest(json.dumps(payload), today)
-        payload["date"] = today.isoformat()
-        payload["pages"][PREVALENCE] = ["https://example.com/2025-26"]
-        with self.assertRaisesRegex(ValueError, "non-official"):
-            source_manifest(json.dumps(payload), today)
-
-    def test_manifest_does_not_fall_back_to_network_if_page_is_missing(self):
-        with patch("update.download", side_effect=AssertionError("unexpected download")):
-            with self.assertRaisesRegex(ValueError, "Missing publication page"):
-                links_for(PREVALENCE + "/2025-26", {})
+    def test_new_year_is_blocked_before_download(self):
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            pointer = output / "latest.json"
+            pointer.write_text("last known good")
+            documents = [{"number": 0, "title": "new SFE"}]
+            with patch("update.discover", return_value={"documents": documents}), patch("update.download", side_effect=AssertionError("unexpected download")):
+                with self.assertRaises(SFEReviewRequired) as caught:
+                    refresh(date(2099, 4, 20), output)
+            self.assertEqual(caught.exception.year, 2099)
+            self.assertEqual(caught.exception.documents, documents)
+            self.assertEqual(pointer.read_text(), "last known good")
 
 
 if __name__ == "__main__":

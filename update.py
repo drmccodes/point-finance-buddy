@@ -5,7 +5,6 @@ import csv
 import hashlib
 import io
 import json
-import os
 import re
 from datetime import date, datetime
 from html.parser import HTMLParser
@@ -50,54 +49,25 @@ def archive_link(links, pattern):
     return matches[0]
 
 
-class ManifestLinks:
+class PublicationLinks:
     def __init__(self, urls):
         self.urls = set(urls)
 
 
-def source_manifest(raw, today):
-    """Validate a fresh, bounded manifest of official publication links."""
-    if not raw:
-        return None
-    if len(raw) > 20000:
-        raise ValueError("Source manifest exceeds size limit")
-    manifest = json.loads(raw)
-    if manifest.get("schema") != 1 or manifest.get("date") != today.isoformat():
-        raise ValueError("Source manifest schema or date mismatch")
-    pages = manifest.get("pages")
-    if not isinstance(pages, dict) or not 2 <= len(pages) <= 15:
-        raise ValueError("Unexpected manifest page count")
-    page_pattern = re.compile(
-        r"(?:" + re.escape(POPULATION) + r"(?:/[a-z]+-20\d{2})?|"
-        + re.escape(PREVALENCE) + r"(?:/20\d{2}-\d{2})?)"
-    )
-    archive_pattern = re.compile(
-        r"https://files\.digital\.nhs\.uk/[A-Za-z0-9]+/[A-Za-z0-9]+/"
-        r"(?:QOF[_0-9]+(?:_v[0-9]+)?|gp-reg-pat-prac-(?:sing-age-)?(?:all|female))\.zip",
-        re.IGNORECASE,
-    )
-    for page, urls in pages.items():
-        if not page_pattern.fullmatch(page) or not isinstance(urls, list) or not 1 <= len(urls) <= 50:
-            raise ValueError("Invalid manifest page or links")
-        for url in urls:
-            if not isinstance(url, str) or not (page_pattern.fullmatch(url) or archive_pattern.fullmatch(url)):
-                raise ValueError("Manifest contains a non-official link")
-    if not {POPULATION, PREVALENCE} <= pages.keys():
-        raise ValueError("Manifest is missing publication indexes")
-    return pages
+def links_for(page, listing=None):
+    return Links(download(page)) if listing is None else PublicationLinks(listing(page))
 
 
-def links_for(page, manifest):
-    if manifest is None:
-        return Links(download(page))
-    if page not in manifest:
-        raise ValueError(f"Missing publication page in fresh manifest: {page}")
-    return ManifestLinks(manifest[page])
+class SFEReviewRequired(ValueError):
+    def __init__(self, year, documents, reason):
+        super().__init__(reason)
+        self.year = year
+        self.documents = documents
 
 
-def population_release(today, reference, manifest=None):
+def population_release(today, reference, listing=None):
     months = []
-    for url in links_for(POPULATION, manifest).urls:
+    for url in links_for(POPULATION, listing).urls:
         path = urlsplit(url).path.rstrip("/")
         if path.rsplit("/", 1)[0] != urlsplit(POPULATION).path:
             continue
@@ -107,7 +77,7 @@ def population_release(today, reference, manifest=None):
             if month <= min(today, reference):
                 months.append((month, "https://digital.nhs.uk" + path))
     for month, page in sorted(set(months), reverse=True)[:3]:
-        links = links_for(page, manifest)
+        links = links_for(page, listing)
         if not any(url.split("/")[-1].lower() == "gp-reg-pat-prac-sing-age-female.zip" for url in links.urls):
             continue
         return month, page, archive_link(links, POP_TOTAL), archive_link(links, POP_FEMALE)
@@ -172,10 +142,10 @@ def population_tables(total_archive, female_archive, snapshot):
     return share, {code: [totals[code], complete.get(code)] for code in sorted(totals)}
 
 
-def prevalence_releases(today, manifest=None):
+def prevalence_releases(today, listing=None):
     available = []
     path_prefix = urlsplit(PREVALENCE).path + "/"
-    for url in links_for(PREVALENCE, manifest).urls:
+    for url in links_for(PREVALENCE, listing).urls:
         path = urlsplit(url).path.rstrip("/")
         if not path.startswith(path_prefix):
             continue
@@ -209,24 +179,27 @@ def validate_schedule(rules):
         raise ValueError("Point total differs from the reviewed schedule")
 
 
-def refresh(today, output, previous=None, manifest=None):
+def refresh(today, output, previous=None, listing=None):
     year = today.year - (today.month < 4)
     rule_path = Path(__file__).parent / "rules" / f"{year}.json"
+    documents = discover(year)["documents"]
+    if not rule_path.is_file():
+        raise SFEReviewRequired(year, documents, "New SFE year needs reviewed rules before publishing.")
     reviewed = json.loads(rule_path.read_text())
     validate_schedule(reviewed)
-    if discover(year)["documents"] != reviewed["documents"]:
-        raise ValueError("SFE documents changed. Review the affected rules before publishing.")
+    if documents != reviewed["documents"]:
+        raise SFEReviewRequired(year, documents, "SFE documents changed. Review the affected rules before publishing.")
     reference = date.fromisoformat(reviewed["reference_date"])
-    snapshot, pop_page, totals, females = population_release(today, reference, manifest)
+    snapshot, pop_page, totals, females = population_release(today, reference, listing)
     if today >= reference.replace(day=20) and snapshot != reference:
         raise ValueError("The contractual January list-size release is still pending")
-    publications = prevalence_releases(today, manifest)
+    publications = prevalence_releases(today, listing)
     with TemporaryDirectory() as directory:
         archives = []
         january_archives = []
         sources = {}
         for season, page in publications:
-            link = archive_link(links_for(page, manifest), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip")
+            link = archive_link(links_for(page, listing), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip")
             path = Path(directory) / f"{season}.zip"
             content = download(link)
             path.write_bytes(content)
@@ -234,7 +207,7 @@ def refresh(today, output, previous=None, manifest=None):
             sources[link] = hashlib.sha256(content).hexdigest()
             january = f"{int(season[:4]) + 1}-01-01"
             jan_release = POPULATION + f"/january-{january[:4]}"
-            jan_link = archive_link(links_for(jan_release, manifest), POP_TOTAL)
+            jan_link = archive_link(links_for(jan_release, listing), POP_TOTAL)
             jan_data = download(jan_link)
             january_archives.append((january, jan_data))
             sources[jan_link] = hashlib.sha256(jan_data).hexdigest()
@@ -286,6 +259,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     index = args.output / "latest.json"
     previous = json.loads(index.read_text()) if index.exists() else None
-    manifest = source_manifest(os.environ.get("QOF_SOURCE_MANIFEST"), args.date)
-    if refresh(args.date, args.output, previous, manifest) is None:
+    if refresh(args.date, args.output, previous) is None:
         print("Official inputs are unchanged")

@@ -1,34 +1,77 @@
 name: Refresh published estimates
 on:
+  schedule:
+    - cron: '37 9 20 * *'
   workflow_dispatch:
-    inputs:
-      source_manifest:
-        description: Fresh official publication links from the scheduler (optional for local/manual discovery)
-        required: false
-        type: string
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
 concurrency:
   group: point-finance-refresh
   cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Verify engine and refresh public bundle
+      - name: Verify calculations
+        run: python3 -m unittest discover
+      - name: Discover official releases and validate data
+        id: refresh
         env:
-          QOF_SOURCE_MANIFEST: ${{ inputs.source_manifest }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BROWSER_TOKEN: ${{ secrets.CLOUDFLARE_BROWSER_TOKEN }}
+        run: python3 monthly.py
+      - name: Publish verified bundle and monthly receipt
         run: |
-          python3 -m unittest discover
-          node --test scheduler/worker.test.mjs
-          python3 update.py
-      - name: Publish validated output atomically
+          git config user.name github-actions
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data status/last-check.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Verify official QOF sources'
+            git push origin HEAD:main
+          fi
+      - name: Open SFE review change
+        if: steps.refresh.outputs.status == 'review_required'
         run: |
-          git add data
-          if git diff --cached --quiet; then
+          year=$(python3 -c 'import json; print(int(json.load(open("pending-sfe.json"))["year"]))')
+          digest=$(sha256sum pending-sfe.json | cut -c1-16)
+          branch="review/sfe-$year-$digest"
+          existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Review already open: #$existing"
             exit 0
           fi
-          git -c user.name=github-actions -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh official QOF data"
-          git push origin HEAD:main
+          git switch -c "$branch"
+          mkdir -p proposals
+          mv pending-sfe.json "proposals/sfe-$year-$digest.json"
+          git add proposals
+          git commit -m "Propose SFE $year evidence for review"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "Review SFE $year financial rules" \
+            --body "@drmccodes: Review the official evidence in this PR, implement or update rules/$year.json with verified indicator mappings and document hashes, and merge only after checking it. No new bundle is published until reviewed rules match official sources. Run the refresh workflow after approval." \
+            --assignee drmccodes
+      - name: Report refresh failure
+        if: failure()
+        run: |
+          title='QOF monthly refresh failed'
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="@drmccodes The scheduled QOF refresh failed. Review the run: $url. The last validated bundle remains available."
+          issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --assignee drmccodes
+          fi
+      - name: Close resolved refresh failure
+        if: success() && steps.refresh.outputs.status != 'review_required'
+        run: |
+          issue=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QOF monthly refresh failed") | .number' | head -n1)
+          if [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Verified by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
