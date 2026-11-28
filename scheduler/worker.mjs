@@ -79,9 +79,14 @@ function cleanLinks(raw) {
 
 async function browserLinks(env, url) {
   if (!env.NHS_BROWSER) throw new Error('NHS_BROWSER binding missing');
-  const response = await env.NHS_BROWSER.quickAction('links', {
-    url, setJavaScriptEnabled: false, gotoOptions: {timeout: 20000},
-  });
+  const options = {url, setJavaScriptEnabled: false, gotoOptions: {timeout: 20000}};
+  let response = await env.NHS_BROWSER.quickAction('links', options);
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After') || 11);
+    if (!Number.isFinite(seconds) || seconds > 30) throw new Error('NHS browser rate limit: retry later');
+    await new Promise(resolve => setTimeout(resolve, Math.max(11,seconds)*1000));
+    response = await env.NHS_BROWSER.quickAction('links', options);
+  }
   if (!response.ok) throw new Error('NHS browser discovery HTTP '+response.status+' for '+url);
   const body = await response.json();
   if (body.success === false) throw new Error('NHS browser discovery unsuccessful for '+url);
@@ -97,6 +102,8 @@ export async function discoverNhsPages(when, env, getLinks = browserLinks) {
   const pages = {};
   async function read(page) {
     if (!Object.hasOwn(pages,page)) {
+      // Free Browser Run permits one Quick Action per ten seconds.
+      if (getLinks === browserLinks && Object.keys(pages).length) await new Promise(resolve => setTimeout(resolve, 10500));
       const links = cleanLinks(await getLinks(env,page));
       if (!links.length) throw new Error('No official links at '+page);
       pages[page] = links;
@@ -138,9 +145,9 @@ export async function discoverNhsPages(when, env, getLinks = browserLinks) {
   return manifest;
 }
 
-export async function dispatchRefresh(when, env, request = fetch, discover = discoverNhsPages) {
+export async function dispatchRefresh(when, env, request = fetch, discover = discoverNhsPages, existingToken = null) {
   const manifest = await discover(when, env);
-  const token = await dispatchToken(env, request);
+  const token = existingToken ?? await dispatchToken(env, request);
   const dispatch = await request(endpoint+'/dispatches', {
     method:'POST',
     headers:{...headers,Authorization:'Bearer '+token,'Content-Type':'application/json'},
@@ -159,11 +166,12 @@ export async function checkAndDispatch(when, env, request = fetch, discover = di
   if (![1,4,9].includes(month) || day < first || day > first+21) return;
   const since = new Date(Date.UTC(year,month-1,first)).toISOString();
   const filter = new URLSearchParams({branch:'main',created:'>='+since,per_page:'30'});
-  const response = await request(endpoint+'/runs?'+filter,{headers});
+  const token = await dispatchToken(env, request);
+  const response = await request(endpoint+'/runs?'+filter,{headers:{...headers,Authorization:'Bearer '+token}});
   if (!response.ok) throw new Error('Could not check workflow runs: '+response.status);
   const {workflow_runs:runs} = await response.json();
   if (runs.some(run=>run.status!=='completed'||run.conclusion==='success')) return;
-  return dispatchRefresh(when,env,request,discover);
+  return dispatchRefresh(when,env,request,discover,token);
 }
 
 export default {
