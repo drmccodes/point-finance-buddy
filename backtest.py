@@ -16,7 +16,7 @@ REGISTERS = {
 }
 
 
-def load_practices(path):
+def load_practices(path, reference_populations=None):
     counts = defaultdict(dict)
     populations = {}
     with ZipFile(path) as archive:
@@ -34,6 +34,8 @@ def load_practices(path):
                 counts[code][group] = float(raw_count) if raw_count else None
                 if group == "AF" and row["PATIENT_LIST_TYPE"] == "TOTAL":
                     populations[code] = int(row["PRACTICE_LIST_SIZE"])
+    if reference_populations is not None:
+        populations = {code: reference_populations[code] for code in populations if code in reference_populations}
     return {
         code: (size, {group: count / size for group, count in counts[code].items()})
         for code, size in populations.items()
@@ -117,7 +119,7 @@ def metrics(rows):
     }
 
 
-def run(rule_path, prevalence_paths):
+def run(rule_path, prevalence_paths, january_sizes=None):
     rules = json.loads(rule_path.read_text())
     points = defaultdict(int)
     for row in rules["indicators"]:
@@ -125,7 +127,9 @@ def run(rule_path, prevalence_paths):
             points[row["register"]] += row["points"]
     # Project today's indicator weights on earlier register distributions.
     # The target is a historical prevalence proxy, never observed payment.
-    years = [load_practices(path) for path in prevalence_paths]
+    if january_sizes is None:
+        january_sizes = [None] * len(prevalence_paths)
+    years = [load_practices(path, sizes) for path, sizes in zip(prevalence_paths, january_sizes)]
     for year in years:
         if len(year) < 1000:
             raise ValueError("Unexpectedly few comparable historical practices")

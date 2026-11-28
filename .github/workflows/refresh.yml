@@ -1,6 +1,13 @@
 name: Refresh published estimates
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '*.py'
+      - 'rules/**'
+      - 'scheduler/**'
+      - '.github/workflows/refresh.yml'
   schedule:
     - cron: '19 7 5 4,9 *'
     - cron: '19 7 20 1 *'
@@ -18,6 +25,7 @@ jobs:
       - name: Verify engine and refresh public bundle
         run: |
           python3 -m unittest discover
+          node --test scheduler/worker.test.mjs
           python3 update.py
       - name: Publish validated output atomically
         run: |

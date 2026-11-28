@@ -1,0 +1,10 @@
+name = "point-finance-buddy-scheduler"
+main = "worker.mjs"
+compatibility_date = "2026-11-28"
+workers_dev = false
+
+[triggers]
+crons = ["19 8 5,12,19,26 4,9 *", "19 8 20,27 1 *"]
+
+[observability]
+enabled = true

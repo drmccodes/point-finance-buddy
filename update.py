@@ -6,7 +6,7 @@ import hashlib
 import io
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -63,32 +63,48 @@ def population_release(today, reference):
     return max(months)
 
 
-def population_tables(total_archive, female_archive, snapshot):
-    def rows(data):
-        with ZipFile(io.BytesIO(data)) as archive:
-            members = [name for name in archive.namelist() if name.lower().endswith(".csv")]
-            if len(members) != 1:
-                raise ValueError("Expected a single population CSV")
-            with archive.open(members[0]) as source:
-                yield from csv.DictReader(io.TextIOWrapper(source, encoding="utf-8-sig"))
+def population_rows(data):
+    with ZipFile(io.BytesIO(data)) as archive:
+        members = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+        if len(members) != 1:
+            raise ValueError("Expected a single population CSV")
+        with archive.open(members[0]) as source:
+            yield from csv.DictReader(io.TextIOWrapper(source, encoding="utf-8-sig"))
 
+
+def normalized_date(value):
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        return datetime.strptime(value, "%d%b%Y").date().isoformat()
+
+
+def population_totals(data, snapshot):
     totals = {}
-    for row in rows(total_archive):
-        if row["TYPE"] != "GP" or row["SEX"] != "ALL" or row["AGE"] != "ALL":
+    for row in population_rows(data):
+        if row.get("TYPE", row.get("ORG_TYPE")) != "GP" or row["SEX"] != "ALL" or row["AGE"] != "ALL":
             continue
-        if row["EXTRACT_DATE"] != snapshot or row["CODE"] in totals:
+        code = row.get("CODE", row.get("ORG_CODE"))
+        if not code or normalized_date(row["EXTRACT_DATE"]) != snapshot or code in totals:
             raise ValueError("Unexpected population snapshot date or duplicate practice")
         count = int(row["NUMBER_OF_PATIENTS"])
         if count > 0:
-            totals[row["CODE"]] = count
+            totals[code] = count
+    if len(totals) < 5000:
+        raise ValueError("Insufficient published practice counts")
+    return totals
+
+
+def population_tables(total_archive, female_archive, snapshot):
+    totals = population_totals(total_archive, snapshot)
     targets = {}
     age_counts = {}
-    for row in rows(female_archive):
+    for row in population_rows(female_archive):
         code = row["ORG_CODE"]
         age = row["AGE"]
         if code not in totals or row["SEX"] != "FEMALE" or not age.isdigit() or not 25 <= int(age) <= 64:
             continue
-        if row["EXTRACT_DATE"] != snapshot:
+        if normalized_date(row["EXTRACT_DATE"]) != snapshot:
             raise ValueError("Cervical target population date differs from list size date")
         age_counts.setdefault(code, set())
         if age in age_counts[code]:
@@ -99,7 +115,7 @@ def population_tables(total_archive, female_archive, snapshot):
         code: target for code, target in targets.items()
         if len(age_counts[code]) == 40 and 0 <= target <= totals[code]
     }
-    if len(totals) < 5000 or len(complete) < 0.95 * len(totals):
+    if len(complete) < 0.95 * len(totals):
         raise ValueError("Insufficient published population data")
     share = sum(complete.values()) / sum(totals[code] for code in complete)
     return share, {code: [totals[code], complete.get(code)] for code in sorted(totals)}
@@ -117,7 +133,10 @@ def prevalence_releases(today):
             available.append((season, "https://digital.nhs.uk" + path))
     if len(available) < 3:
         raise ValueError("Three historical NHS releases are required")
-    return sorted(set(available))[-3:]
+    releases = sorted(set(available))[-3:]
+    if today.month >= 9 and int(releases[-1][0][:4]) != today.year - 1:
+        raise ValueError("Expected annual NHS QOF release is still pending")
+    return releases
 
 
 def refresh(today, output, previous=None):
@@ -128,9 +147,12 @@ def refresh(today, output, previous=None):
         raise ValueError("SFE documents changed. Review the affected rules before publishing.")
     reference = date.fromisoformat(reviewed["reference_date"])
     snapshot, pop_page = population_release(today, reference)
+    if today >= reference.replace(day=20) and snapshot != reference:
+        raise ValueError("The contractual January list-size release is still pending")
     publications = prevalence_releases(today)
     with TemporaryDirectory() as directory:
         archives = []
+        january_archives = []
         sources = {}
         for season, page in publications:
             link = archive_link(Links(download(page)), r"QOF[_0-9]+(?:_v[0-9]+)?\.zip")
@@ -139,6 +161,12 @@ def refresh(today, output, previous=None):
             path.write_bytes(content)
             archives.append(path)
             sources[link] = hashlib.sha256(content).hexdigest()
+            january = f"{int(season[:4]) + 1}-01-01"
+            jan_release = POPULATION + f"/january-{january[:4]}"
+            jan_link = archive_link(Links(download(jan_release)), r"gp-reg-pat-prac-(?:sing-age-)?all\.zip")
+            jan_data = download(jan_link)
+            january_archives.append((january, jan_data))
+            sources[jan_link] = hashlib.sha256(jan_data).hexdigest()
         pop_links = Links(download(pop_page))
         totals = archive_link(pop_links, r"gp-reg-pat-prac-(?:sing-age-)?all\.zip")
         females = archive_link(pop_links, r"gp-reg-pat-prac-sing-age-female\.zip")
@@ -146,7 +174,7 @@ def refresh(today, output, previous=None):
         sources[totals] = hashlib.sha256(total_data).hexdigest()
         sources[females] = hashlib.sha256(female_data).hexdigest()
         inputs = dict(
-            schema=1, fy=year, rules_sha256=hashlib.sha256(rule_path.read_bytes()).hexdigest(),
+            schema=1, methodology=2, fy=year, rules_sha256=hashlib.sha256(rule_path.read_bytes()).hexdigest(),
             sources=sources,
         )
         if previous and previous.get("inputs") == inputs:
@@ -154,7 +182,8 @@ def refresh(today, output, previous=None):
         share, populations = population_tables(total_data, female_data, snapshot.isoformat())
         if sum(row["points"] for row in reviewed["indicators"]) != reviewed["total_points"]:
             raise ValueError("Point total differs from the reviewed schedule")
-        model = run(rule_path, archives)
+        january_sizes = [population_totals(data, snapshot) for snapshot, data in january_archives]
+        model = run(rule_path, archives, january_sizes)
         for fold in model["folds"]:
             metrics = fold["metrics"][model["selected_model"]]
             if metrics["all"]["wape"] > 0.30 or not 0.65 <= metrics["all"]["coverage_80"] <= 0.95:
