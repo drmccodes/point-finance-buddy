@@ -25,3 +25,7 @@ Run python3 -m unittest discover to test the engine and listing adapter. python3
 Downloads and Browser Run calls retry transient HTTP and network failures with backoff; permanent errors fail the run and open the failure issue. The publish step rebases and retries if main moved during the run. If the calculation code changes, bump `methodology` in `update.py` so the next run republishes (unchanged inputs otherwise keep the existing bundle).
 
 To rehearse the review PR and failure issue without publishing anything, run the workflow manually with `rehearsal` ticked. It opens a clearly labelled fixture PR and issue (assigned to the owner, so GitHub emails the owner), checks they are reused on a second call, then closes and deletes them.
+
+## Staging first, then approval
+
+`data/latest.json` is written by every verified refresh and is what staging previews. `data/approved.json` is what the live app reads. A routine refresh of the year the app already shows is promoted automatically. A different financial year stays on staging: the run opens one issue, "QOF 2027/28 data ready for review on staging", assigned to the owner (GitHub emails the owner). Checking staging and adding the label `approve-for-app` to that issue runs `approve.yml`, which moves `approved.json` to the new year and closes the issue. Only the repository owner's label is honoured.

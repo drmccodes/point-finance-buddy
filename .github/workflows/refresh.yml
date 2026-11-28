@@ -50,6 +50,11 @@ jobs:
             done
             exit 1
           fi
+      - name: Ask for approval of a new financial year
+        if: steps.refresh.outputs.approval == 'pending'
+        env:
+          YEAR: ${{ steps.refresh.outputs.year }}
+        run: scripts/open_review_ready_issue.sh
       - name: Open SFE review change
         if: steps.refresh.outputs.status == 'review_required'
         run: scripts/open_sfe_review.sh
